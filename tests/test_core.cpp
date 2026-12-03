@@ -266,7 +266,8 @@ int main(int argc, char** argv) {
         }
         layout::Params p; p.alignR = 1; p.alignG = 0; p.alignB = 0; p.calibBox = false;
         bool red = false;
-        for (auto& pa : layout::buildPlan(d, p).pages.front().paths) if (pa.style.dashed && pa.style.r == 1 && pa.style.b == 0) red = true;
+        const layout::Plan redPlan = layout::buildPlan(d, p);   // keep the Plan alive for the loop (a temporary's members die before a range-for body)
+        for (auto& pa : redPlan.pages.front().paths) if (pa.style.dashed && pa.style.r == 1 && pa.style.b == 0) red = true;
         CHECK(red, "alignment mark colour is configurable");
         // calibration box never lands on the (now large) page-number box when another corner is free
         layout::Params c; c.orient = layout::Orient::Landscape;
@@ -304,7 +305,8 @@ int main(int argc, char** argv) {
         auto colours = [&](bool orig) {
             cp.useOriginalColors = orig;
             std::vector<std::array<double, 3>> v;
-            for (auto& pa : layout::buildPlan(pc, cp).pages.front().paths) v.push_back({pa.style.r, pa.style.g, pa.style.b});
+            const layout::Plan cpPlan = layout::buildPlan(pc, cp);
+            for (auto& pa : cpPlan.pages.front().paths) v.push_back({pa.style.r, pa.style.g, pa.style.b});
             return v;
         };
         auto on = colours(true), off = colours(false);
