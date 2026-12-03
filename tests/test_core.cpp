@@ -16,6 +16,8 @@
 #include "../core/naming.h"
 #include "../core/plt.h"
 
+// UTF-8 view of a path; path::string() converts via the ANSI code page and throws for Chinese names on Windows
+static std::string hfU8(const std::filesystem::path& p) { auto u = p.u8string(); return std::string(u.begin(), u.end()); }
 static int fails = 0;
 #define CHECK(c, msg) do { if (!(c)) { ++fails; std::cout << "  FAIL: " << msg << "\n"; } } while (0)
 
@@ -26,7 +28,7 @@ static void reportAbort(const char* what) { std::cerr << "\n[test_core] ABORTED:
 static int realMain(int argc, char** argv);
 int main(int argc, char** argv) {
     std::cout << std::unitbuf; std::cerr << std::unitbuf;
-    std::cerr << "[test_core] revision 2026-12-03c (range-for lifetime fix included)\n";
+    std::cerr << "[test_core] revision 2026-12-03d (range-for lifetime + UTF-8 path names)\n";
     std::set_terminate([] { reportAbort("std::terminate (uncaught exception)"); std::abort(); });
     std::signal(SIGABRT, [](int) { reportAbort("SIGABRT"); std::_Exit(3); });
     try { return realMain(argc, argv); }
@@ -363,7 +365,7 @@ static int realMain(int argc, char** argv) {
     if (argc > 1) {
         for (auto& e : fs::directory_iterator(argv[1])) {
             if (e.path().extension() != ".plt") continue;
-            std::cout << e.path().filename().string() << "\n";
+            std::cout << hfU8(e.path().filename()) << "\n";   // path::string() throws on Windows for Chinese names (ANSI code page)
             plt::Document doc;
             try { doc = plt::parseFile(e.path()); } catch (std::exception& ex) { CHECK(false, ex.what()); continue; }
             std::cout << "  " << doc.bounds.w() << " x " << doc.bounds.h() << " mm, " << doc.lines.size() << " polylines, length "
@@ -388,7 +390,7 @@ static int realMain(int argc, char** argv) {
             }
             {
                 plt::Document f = doc;
-                bool isDZ = e.path().filename().string().rfind("DZ", 0) == 0;
+                bool isDZ = hfU8(e.path().filename()).rfind("DZ", 0) == 0;
                 int removed = plt::stripFrame(f);
                 bool had = removed > 0;
                 CHECK(had == isDZ, "frame detection only on DZ files");
