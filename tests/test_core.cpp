@@ -20,9 +20,23 @@ static int fails = 0;
 #define CHECK(c, msg) do { if (!(c)) { ++fails; std::cout << "  FAIL: " << msg << "\n"; } } while (0)
 
 
+#include <csignal>
+#include <exception>
+static void reportAbort(const char* what) { std::cerr << "\n[test_core] ABORTED: " << what << std::endl; }
+static int realMain(int argc, char** argv);
 int main(int argc, char** argv) {
+    std::cout << std::unitbuf; std::cerr << std::unitbuf;
+    std::cerr << "[test_core] revision 2026-12-03c (range-for lifetime fix included)\n";
+    std::set_terminate([] { reportAbort("std::terminate (uncaught exception)"); std::abort(); });
+    std::signal(SIGABRT, [](int) { reportAbort("SIGABRT"); std::_Exit(3); });
+    try { return realMain(argc, argv); }
+    catch (const std::exception& e) { std::cerr << "[test_core] UNCAUGHT EXCEPTION: " << e.what() << "\n"; return 2; }
+    catch (...) { std::cerr << "[test_core] UNCAUGHT UNKNOWN EXCEPTION\n"; return 2; }
+}
+static int realMain(int argc, char** argv) {
     namespace fs = std::filesystem;
     // 1. synthetic parser + tiling checks
+    std::cerr << "[test_core stage] 1. synthetic parser + tiling checks\n";
     {
         plt::Document d = plt::parseString("IN;SP1;PU0,0;PD400,0,400,400,0,400,0,0;PU;PR;PU4000,4000;PD40,40;");
         CHECK(d.lines.size() == 2, "synthetic: 2 polylines");
@@ -41,6 +55,7 @@ int main(int argc, char** argv) {
     }
 
     // 1b. docops / single page / page range / auto offset / shift hint / line colour
+    std::cerr << "[test_core stage] 1b. docops / single page / page range / auto offset / shift hint\n";
     {
         plt::Document d = plt::parseString("IN;PU0,0;PD4000,0,4000,2000,0,2000,0,0;");  // 100 x 50 mm
         plt::Document r = d; docops::transform(r, 1, false);
@@ -91,6 +106,7 @@ int main(int argc, char** argv) {
     }
 
     // 1c. non-ASCII paths: read, write, auto-numbered name (the Windows ANSI code page problem)
+    std::cerr << "[test_core stage] 1c. non-ASCII paths: read, write, auto-numbered name (the Window\n";
     {
         namespace fs = std::filesystem;
         fs::path dir = fs::temp_directory_path() / fs::u8path(u8"plt测试 目录");
@@ -112,6 +128,7 @@ int main(int argc, char** argv) {
     }
 
     // 1c'. pages the user set to blank by hand: lines gone, sheet (number + marks) still output, even when empty pages are skipped
+    std::cerr << "[test_core stage] 1c'. pages the user set to blank by hand: lines gone, sheet (numb\n";
     {
         plt::Document d = plt::parseString("IN;PU0,0;PD12000,0,12000,8000,0,8000,0,0;");  // 300 x 200 mm -> two landscape A4 pages
         layout::Params p; p.orient = layout::Orient::Landscape; p.calibBox = false; p.overview = false; p.margin = 10; p.safeOuterMargin = false;  // unrelated to this test; pin the classic 2-page grid below
@@ -134,6 +151,7 @@ int main(int argc, char** argv) {
     }
 
     // 1d. page number style + alignment marks (dashed, blue by default)
+    std::cerr << "[test_core stage] 1d. page number style + alignment marks (dashed, blue by default\n";
     {
         plt::Document d = plt::parseString("IN;PU0,0;PD12000,0,12000,8000,0,8000,0,0;");  // 300 x 200 mm
         plt::Document d1 = plt::parseString("IN;PU0,0;PD4000,0,4000,2000,0,2000,0,0;");   // 100 x 50 mm: one page, no neighbours
@@ -276,6 +294,7 @@ int main(int argc, char** argv) {
     }
 
     // 1e. arcs, rectangles, pen colours
+    std::cerr << "[test_core stage] 1e. arcs, rectangles, pen colours\n";
     {
         auto near = [](double a, double b, double tol) { return std::fabs(a - b) <= tol; };
         const double PI = 3.14159265358979323846;
@@ -321,6 +340,7 @@ int main(int argc, char** argv) {
     }
 
     // 1f. PRD 4.9: automatic orientation == exhaustive optimum on 30 constructed drawings (3 papers x 10 sizes)
+    std::cerr << "[test_core stage] 1f. PRD 4.9: automatic orientation == exhaustive optimum on 30 c\n";
     {
         const int sz[10][2] = {{560, 380}, {380, 560}, {210, 297}, {297, 210}, {100, 100}, {900, 150}, {150, 900}, {1200, 800}, {640, 640}, {330, 480}};
         int bad = 0, total = 0;
@@ -339,6 +359,7 @@ int main(int argc, char** argv) {
         CHECK(total == 30 && bad == 0, "auto orientation matches the exhaustive optimum on all 30 cases");
     }
     // 2. real files
+    std::cerr << "[test_core stage] 2. real files\n";
     if (argc > 1) {
         for (auto& e : fs::directory_iterator(argv[1])) {
             if (e.path().extension() != ".plt") continue;
